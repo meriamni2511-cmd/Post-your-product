@@ -1,0 +1,7 @@
+{
+  "name": "PosterDrop-product",
+  "description": "Visualize your products as high-end marketing posters in iconic real-world locations using Gemini 2.5 Flash Image. Generate realistic billboards, bus stop ads, and urban signage with perspective-perfect placement and cinematic lighting.",
+  "requestFramePermissions": [
+    "camera"
+  ]
+}
