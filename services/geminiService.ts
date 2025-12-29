@@ -1,6 +1,57 @@
 
-import { GoogleGenAI } from "@google/genai";
+import { GoogleGenAI, Type } from "@google/genai";
 import { PosterStyle, AspectRatio } from "../types";
+
+export const planCampaign = async (productBase64: string): Promise<{
+  style: PosterStyle;
+  ratio: AspectRatio;
+  locationIds: string[];
+  reasoning: string;
+}> => {
+  const ai = new GoogleGenAI({ apiKey: process.env.API_KEY });
+  const base64Data = productBase64.split(',')[1] || productBase64;
+
+  const response = await ai.models.generateContent({
+    model: 'gemini-3-flash-preview',
+    contents: [
+      {
+        parts: [
+          {
+            inlineData: {
+              data: base64Data,
+              mimeType: 'image/png',
+            },
+          },
+          {
+            text: `Analyze this product image for a marketing campaign. 
+            Suggest the best 'style' (minimal, bold, or cinematic), 
+            the most appropriate 'aspectRatio' (1:1, 9:16, 16:9, or 3:4), 
+            and select exactly 3 'locationIds' from this list: [times-square, london-bus, tokyo-metro, brick-wall, mall-sign].
+            Provide a short 'reasoning' for your choice.`
+          }
+        ]
+      }
+    ],
+    config: {
+      responseMimeType: "application/json",
+      responseSchema: {
+        type: Type.OBJECT,
+        properties: {
+          style: { type: Type.STRING, enum: Object.values(PosterStyle) },
+          ratio: { type: Type.STRING, enum: Object.values(AspectRatio) },
+          locationIds: {
+            type: Type.ARRAY,
+            items: { type: Type.STRING }
+          },
+          reasoning: { type: Type.STRING }
+        },
+        required: ["style", "ratio", "locationIds", "reasoning"]
+      }
+    }
+  });
+
+  return JSON.parse(response.text || '{}');
+};
 
 export const generatePosterPlacement = async (
   productBase64: string,
@@ -45,7 +96,6 @@ export const generatePosterPlacement = async (
     if (response.candidates && response.candidates.length > 0) {
       const candidate = response.candidates[0];
       
-      // Detailed mapping of finish reasons to user-friendly but specific messages
       if (candidate.finishReason === 'SAFETY') {
         throw new Error("Safety Filter: The product or scene triggered a policy restriction.");
       }

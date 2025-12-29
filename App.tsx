@@ -5,7 +5,7 @@ import { LOCATIONS, STYLES, RATIOS } from './constants';
 import Header from './components/Header';
 import StepIndicator from './components/StepIndicator';
 import ShareModal from './components/ShareModal';
-import { generatePosterPlacement } from './services/geminiService';
+import { generatePosterPlacement, planCampaign } from './services/geminiService';
 
 const SAMPLE_IMAGES = [
   { name: 'Swiss Watch', url: 'https://images.unsplash.com/photo-1523275335684-37898b6baf30?auto=format&fit=crop&q=80&w=400', icon: '⌚' },
@@ -33,6 +33,7 @@ const ResultCard: React.FC<{
   const [mousePos, setMousePos] = useState({ x: 0.5, y: 0.5 });
   const [phaseIndex, setPhaseIndex] = useState(0);
   const [fakeProgress, setFakeProgress] = useState(0);
+  const [isHovered, setIsHovered] = useState(false);
 
   useEffect(() => {
     if (result.status === 'loading') {
@@ -62,8 +63,10 @@ const ResultCard: React.FC<{
     setMousePos({ x, y });
   };
 
+  const handleMouseEnter = () => setIsHovered(true);
   const handleMouseLeave = () => {
     setMousePos({ x: 0.5, y: 0.5 });
+    setIsHovered(false);
   };
 
   const cardTransform = {
@@ -71,8 +74,12 @@ const ResultCard: React.FC<{
       perspective(1200px) 
       rotateX(${(mousePos.y - 0.5) * -8}deg) 
       rotateY(${(mousePos.x - 0.5) * 8}deg)
+      scale(${isHovered && result.status === 'completed' ? 1.04 : 1})
       translateZ(0)
     `,
+    transition: isHovered 
+      ? 'transform 0.4s cubic-bezier(0.175, 0.885, 0.32, 1.275), border-color 0.3s ease, box-shadow 0.3s ease' 
+      : 'transform 0.8s cubic-bezier(0.2, 0, 0.2, 1), border-color 0.3s ease, box-shadow 0.3s ease',
   };
 
   const layer1Transform = { transform: `translate3d(${(mousePos.x - 0.5) * 20}px, ${(mousePos.y - 0.5) * 20}px, 0)` };
@@ -97,6 +104,7 @@ const ResultCard: React.FC<{
     <div 
       ref={cardRef}
       onMouseMove={handleMouseMove}
+      onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       style={cardTransform}
       className={`group relative glass-panel rounded-[2.5rem] overflow-hidden border-white/5 transition-all duration-300 ease-out min-h-[440px] flex flex-col cursor-default will-change-transform ${
@@ -136,23 +144,14 @@ const ResultCard: React.FC<{
       <div className="aspect-video relative overflow-hidden flex-grow flex items-center justify-center z-20 rounded-t-[2.5rem]">
         {result.status === 'loading' ? (
           <div className="flex flex-col items-center justify-center w-full h-full p-8 text-center relative overflow-hidden bg-slate-950/80 backdrop-blur-lg">
-            {/* Holographic Interference Grid - Enhanced Background */}
             <div className="absolute inset-0 z-0 opacity-[0.15]">
-              {/* Vertical Scanning Pulse */}
               <div className="absolute inset-0 bg-[linear-gradient(transparent_0%,rgba(59,130,246,0.3)_50%,transparent_100%)] h-1/4 w-full animate-scan" />
-              
-              {/* Background Breathing Pulse */}
               <div className="absolute inset-0 bg-[radial-gradient(circle_at_center,rgba(59,130,246,0.2)_0,transparent_70%)] animate-breathe" />
-              
-              {/* Wide Area Shimmer Sweep */}
               <div className="absolute inset-[-100%] bg-[linear-gradient(135deg,transparent_45%,rgba(255,255,255,0.05)_50%,transparent_55%)] animate-shimmer-sweep pointer-events-none" />
-
-              {/* Grid Background */}
               <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(255,255,255,0.05)_0,rgba(255,255,255,0.05)_1px,transparent_1px,transparent_20px)]" />
               <div className="absolute inset-0 bg-[repeating-linear-gradient(90deg,rgba(255,255,255,0.05)_0,rgba(255,255,255,0.05)_1px,transparent_1px,transparent_20px)]" />
             </div>
 
-            {/* Neural Synthesis Core */}
             <div className="relative z-10 flex flex-col items-center">
               <div className="w-28 h-28 relative mb-10 group">
                 <div className="absolute inset-0 border-[2px] border-blue-500/10 rounded-full scale-125"></div>
@@ -160,10 +159,8 @@ const ResultCard: React.FC<{
                 <div className="absolute inset-2 border-[2px] border-purple-500/10 rounded-full"></div>
                 <div className="absolute inset-2 border-[2px] border-b-purple-500/60 border-transparent rounded-full animate-[spin_2s_linear_infinite_reverse]"></div>
                 
-                {/* Core Sphere - Shimmer Placeholder */}
                 <div className="absolute inset-8 bg-gradient-to-tr from-blue-600 to-purple-600 rounded-full shadow-[0_0_35px_rgba(59,130,246,0.6)] animate-pulse overflow-hidden">
                    <div className="absolute inset-0 bg-white/30 animate-shimmer" />
-                   {/* Secondary Shimmer Layer */}
                    <div className="absolute inset-0 bg-gradient-to-br from-transparent via-white/10 to-transparent animate-shimmer-sweep opacity-50" />
                 </div>
                 
@@ -176,7 +173,6 @@ const ResultCard: React.FC<{
                   <span className="text-slate-500 font-mono">{Math.floor(fakeProgress)}%</span>
                 </div>
                 
-                {/* Enhanced Progress Bar with Shimmer */}
                 <div className="w-full h-2 bg-slate-900 rounded-full overflow-hidden border border-white/5 p-[1px] shadow-inner">
                   <div 
                     className="h-full bg-gradient-to-r from-blue-600 via-purple-500 to-blue-400 rounded-full transition-all duration-300 ease-out relative"
@@ -194,40 +190,48 @@ const ResultCard: React.FC<{
           </div>
         ) : result.status === 'error' ? (
           <div className="flex flex-col items-center justify-center p-8 text-center h-full w-full bg-red-500/10 backdrop-blur-md relative overflow-hidden">
-            {/* Error Glitch Background Effect */}
             <div className="absolute inset-0 z-0 opacity-10">
               <div className="absolute inset-0 bg-[repeating-linear-gradient(0deg,rgba(239,68,68,0.3)_0,rgba(239,68,68,0.3)_1px,transparent_1px,transparent_10px)] animate-scan" />
             </div>
 
-            <div className="w-14 h-14 bg-red-500/20 rounded-2xl flex items-center justify-center text-red-500 mb-6 animate-pulse shadow-[0_0_30px_rgba(239,68,68,0.3)] z-10">
+            <div className="w-16 h-16 bg-red-500/20 rounded-full flex items-center justify-center text-red-500 mb-6 animate-pulse shadow-[0_0_30px_rgba(239,68,68,0.3)] z-10 border border-red-500/30">
               <svg className="w-8 h-8" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                 <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
               </svg>
             </div>
             
-            <div className="space-y-5 max-w-[90%] z-10">
-              <p className="text-red-400 text-[10px] font-black uppercase tracking-[0.4em] drop-shadow-sm">Generation Interrupted</p>
+            <div className="space-y-4 max-w-[90%] z-10">
+              <div className="space-y-1">
+                <p className="text-red-400 text-[10px] font-black uppercase tracking-[0.4em] drop-shadow-sm">Synthesis Fault</p>
+                <h4 className="text-white text-lg font-black uppercase tracking-tight">{result.location}</h4>
+              </div>
               
-              <div className="bg-slate-950/80 p-4 rounded-xl border border-red-500/30 backdrop-blur-xl group">
+              <div className="bg-slate-950/80 p-5 rounded-2xl border border-red-500/20 backdrop-blur-xl group shadow-inner">
                  <p className="text-slate-300 text-[11px] font-mono leading-relaxed text-left selection:bg-red-500/30">
                     <span className="text-red-500/80 font-bold mr-2 uppercase tracking-tighter">[Diagnostic Output]</span>
-                    {result.error || "The synthesis core encountered an unhandled exception during pixel mapping."}
+                    {result.error || "A critical error occurred while mapping the product pixels to the environment grid."}
                  </p>
               </div>
 
-              <button 
-                onClick={() => onRetry(result.id)}
-                className="flex items-center justify-center gap-3 w-full py-4 bg-white text-slate-950 rounded-xl text-[10px] font-black uppercase tracking-[0.2em] hover:bg-red-500 hover:text-white transition-all active:scale-95 shadow-2xl shadow-black/40"
-              >
-                <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
-                </svg>
-                Retry Asset Synthesis
-              </button>
+              <div className="flex gap-3">
+                <button 
+                  onClick={() => onRetry(result.id)}
+                  className="flex-grow flex items-center justify-center gap-3 py-4 bg-red-600 hover:bg-red-500 text-white rounded-xl text-[10px] font-black uppercase tracking-[0.2em] transition-all active:scale-95 shadow-xl shadow-red-600/20"
+                >
+                  <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2.5" d="M4 4v5h.582m15.356 2A8.001 8.001 0 004.582 9m0 0H9m11 11v-5h-.581m0 0a8.003 8.003 0 01-15.357-2m15.357 2H15" />
+                  </svg>
+                  Retry Synthesis
+                </button>
+              </div>
             </div>
           </div>
         ) : (
-          <img src={result.url} alt={result.location} className="w-full h-full object-cover transition-transform duration-1000 group-hover:scale-110 z-10" />
+          <img 
+            src={result.url} 
+            alt={result.location} 
+            className={`w-full h-full object-cover transition-transform duration-[1200ms] cubic-bezier(0.2, 0, 0.2, 1) z-10 ${isHovered ? 'scale-110' : 'scale-100'}`} 
+          />
         )}
       </div>
 
@@ -237,7 +241,7 @@ const ResultCard: React.FC<{
             <h4 className={`text-lg font-black tracking-tight transition-colors duration-300 ${result.status === 'error' ? 'text-red-400' : 'text-white'}`}>{result.location}</h4>
             <div className="flex items-center gap-2">
                <span className={`w-1.5 h-1.5 rounded-full ${result.status === 'completed' ? 'bg-blue-500 shadow-[0_0_8px_rgba(59,130,246,0.5)]' : result.status === 'error' ? 'bg-red-500 shadow-[0_0_8px_rgba(239,68,68,0.5)]' : 'bg-slate-700 animate-pulse'}`}></span>
-               <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">{result.status === 'completed' ? 'Asset Ready' : result.status === 'error' ? 'Fault Detected' : 'Processing...'}</p>
+               <p className="text-slate-500 text-[10px] font-bold uppercase tracking-widest">{result.status === 'completed' ? 'Asset Ready' : result.status === 'error' ? 'Failed' : 'Processing...'}</p>
             </div>
           </div>
           {result.status === 'completed' && (
@@ -282,6 +286,7 @@ const App: React.FC = () => {
   const [sharingPoster, setSharingPoster] = useState<GeneratedPoster | null>(null);
   const [urlInput, setUrlInput] = useState('');
   const [isUrlLoading, setIsUrlLoading] = useState(false);
+  const [isArchitectPlanning, setIsArchitectPlanning] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const handleImageUpload = (e: React.ChangeEvent<HTMLInputElement>) => {
@@ -313,7 +318,6 @@ const App: React.FC = () => {
       };
       reader.readAsDataURL(blob);
     } catch (err: any) {
-      console.error(err);
       setError("Import Restricted: The source server's security policy (CORS) prevents direct access. Please download the image and upload it manually via 'Local File'.");
       setIsUrlLoading(false);
     }
@@ -332,6 +336,52 @@ const App: React.FC = () => {
       setError(null);
     } catch (error) {
       console.error("Error loading sample image:", error);
+    }
+  };
+
+  const handleArchitectTrigger = async () => {
+    if (!state.productImage) return;
+    setIsArchitectPlanning(true);
+    try {
+      const plan = await planCampaign(state.productImage);
+      // Automatically apply the plan and jump to generation
+      const initialResults: GeneratedPoster[] = plan.locationIds.map(locId => ({
+        id: Math.random().toString(36).substr(2, 9),
+        location: LOCATIONS.find(l => l.id === locId)?.name || locId,
+        timestamp: Date.now(),
+        status: 'loading'
+      }));
+
+      setState(prev => ({ 
+        ...prev, 
+        selectedStyle: plan.style,
+        selectedRatio: plan.ratio,
+        selectedLocations: plan.locationIds,
+        step: 3, 
+        isGenerating: true, 
+        results: initialResults 
+      }));
+
+      // Start actual generation for each planned location
+      plan.locationIds.forEach(async (locId, index) => {
+        const loc = LOCATIONS.find(l => l.id === locId)!;
+        try {
+          const url = await generatePosterPlacement(state.productImage!, plan.style, plan.ratio, loc.prompt);
+          setState(prev => ({
+            ...prev,
+            results: prev.results.map((r, idx) => idx === index ? { ...r, status: 'completed', url } : r)
+          }));
+        } catch (err: any) {
+          setState(prev => ({
+            ...prev,
+            results: prev.results.map((r, idx) => idx === index ? { ...r, status: 'error', error: err.message } : r)
+          }));
+        }
+      });
+    } catch (err: any) {
+      setError("AI Architect failed to plan: " + err.message);
+    } finally {
+      setIsArchitectPlanning(false);
     }
   };
 
@@ -374,34 +424,17 @@ const App: React.FC = () => {
   const retryPoster = async (id: string) => {
     const poster = state.results.find(r => r.id === id);
     if (!poster) return;
-    
-    // Find the correct location configuration based on the name stored in the poster object
     const loc = LOCATIONS.find(l => l.name === poster.location);
     if (!loc) return;
-
-    // Reset state for this specific poster to loading
     setState(prev => ({
       ...prev,
       results: prev.results.map(r => r.id === id ? { ...r, status: 'loading', error: undefined, url: undefined } : r)
     }));
-
     try {
-      const url = await generatePosterPlacement(
-        state.productImage!, 
-        state.selectedStyle, 
-        state.selectedRatio, 
-        loc.prompt
-      );
-      
-      setState(prev => ({ 
-        ...prev, 
-        results: prev.results.map(r => r.id === id ? { ...r, status: 'completed', url } : r) 
-      }));
+      const url = await generatePosterPlacement(state.productImage!, state.selectedStyle, state.selectedRatio, loc.prompt);
+      setState(prev => ({ ...prev, results: prev.results.map(r => r.id === id ? { ...r, status: 'completed', url } : r) }));
     } catch (err: any) {
-      setState(prev => ({ 
-        ...prev, 
-        results: prev.results.map(r => r.id === id ? { ...r, status: 'error', error: err.message } : r) 
-      }));
+      setState(prev => ({ ...prev, results: prev.results.map(r => r.id === id ? { ...r, status: 'error', error: err.message } : r) }));
     }
   };
 
@@ -427,7 +460,7 @@ const App: React.FC = () => {
             </div>
             {error && (
               <div className="max-w-2xl mx-auto p-5 bg-red-500/5 border border-red-500/20 rounded-2xl text-red-400 text-[11px] font-mono leading-relaxed text-center uppercase tracking-widest animate-in zoom-in-95 duration-300">
-                <span className="font-black text-red-500 mr-2">CORS ALERT:</span> {error}
+                <span className="font-black text-red-500 mr-2">ALERT:</span> {error}
               </div>
             )}
             <div className="grid md:grid-cols-2 gap-8">
@@ -484,16 +517,24 @@ const App: React.FC = () => {
           <div className="space-y-12 animate-in fade-in slide-in-from-right-4 duration-500">
              <div className="grid md:grid-cols-2 gap-12">
                 <div className="space-y-8">
-                  <div className="space-y-4">
+                  <div className="flex justify-between items-center">
                     <h3 className="text-2xl font-black flex items-center gap-3 uppercase tracking-tight">Style Aesthetic</h3>
-                    <div className="grid gap-4">
-                      {STYLES.map(style => (
-                        <button key={style.id} onClick={() => setState(prev => ({ ...prev, selectedStyle: style.id }))} className={`p-6 rounded-2xl border-2 text-left transition-all ${state.selectedStyle === style.id ? "bg-blue-600/10 border-blue-500 shadow-lg shadow-blue-500/10" : "bg-slate-900/50 border-white/5 hover:border-white/10"}`}>
-                          <div className={`font-black text-lg mb-1 uppercase tracking-tight ${state.selectedStyle === style.id ? 'text-blue-400' : 'text-white'}`}>{style.label}</div>
-                          <div className="text-sm text-slate-400 font-medium">{style.description}</div>
-                        </button>
-                      ))}
-                    </div>
+                    <button 
+                      onClick={handleArchitectTrigger}
+                      disabled={isArchitectPlanning}
+                      className="group flex items-center gap-3 px-6 py-3 bg-purple-600/10 border border-purple-500/30 rounded-xl hover:bg-purple-600 hover:text-white transition-all disabled:opacity-50"
+                    >
+                      <div className={`w-2 h-2 rounded-full bg-purple-400 ${isArchitectPlanning ? 'animate-ping' : ''}`} />
+                      <span className="text-[10px] font-black uppercase tracking-widest">{isArchitectPlanning ? 'Planning...' : 'AI Architect'}</span>
+                    </button>
+                  </div>
+                  <div className="grid gap-4">
+                    {STYLES.map(style => (
+                      <button key={style.id} onClick={() => setState(prev => ({ ...prev, selectedStyle: style.id }))} className={`p-6 rounded-2xl border-2 text-left transition-all ${state.selectedStyle === style.id ? "bg-blue-600/10 border-blue-500 shadow-lg shadow-blue-500/10" : "bg-slate-900/50 border-white/5 hover:border-white/10"}`}>
+                        <div className={`font-black text-lg mb-1 uppercase tracking-tight ${state.selectedStyle === style.id ? 'text-blue-400' : 'text-white'}`}>{style.label}</div>
+                        <div className="text-sm text-slate-400 font-medium">{style.description}</div>
+                      </button>
+                    ))}
                   </div>
                   <div className="space-y-4">
                     <h3 className="text-2xl font-black flex items-center gap-3 uppercase tracking-tight">Display Ratio</h3>
